@@ -1,0 +1,8 @@
+---
+engines:
+  tsqllint:
+    # These files are restored and verified by PostgreSQL's psql client.
+    exclude_paths:
+      - "backups/worknest.sql"
+      - "backups/worknest-copy.sql"
+      - "docker/db-verify.sql"

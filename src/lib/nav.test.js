@@ -43,7 +43,7 @@ describe("Sidebar navigation config", () => {
     const app = fs.readFileSync(path.resolve(__dirname, "../App.jsx"), "utf-8");
     const allPaths = navItems.flatMap((g) => g.items).map((it) => it.path);
     for (const p of allPaths) {
-      expect(app, `route for ${p}`).toMatch(new RegExp(`path="${p.replace(/\\/, "")}"`));
+      expect(app, `route for ${p}`).toContain(`path="${p}"`);
     }
   });
 });
