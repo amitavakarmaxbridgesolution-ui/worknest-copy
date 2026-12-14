@@ -50,7 +50,8 @@ const employerAmount = (structure, which, basic) => {
 
 // Compute the full breakdown from a structure + a basic salary.
 export const computeFromStructure = (structure, basic) => {
-  const comps = parseComponents(structure?.components);
+  const components = structure === null || structure === undefined ? undefined : structure.components;
+  const comps = parseComponents(components);
   const earnings = comps.filter((c) => c.type === "earning").map((c) => ({ name: c.name, amount: calcAmount(c, basic) }));
   const deductions = comps.filter((c) => c.type === "deduction").map((c) => ({ name: c.name, amount: calcAmount(c, basic) }));
   const employer_pf = employerAmount(structure, "pf", basic);
