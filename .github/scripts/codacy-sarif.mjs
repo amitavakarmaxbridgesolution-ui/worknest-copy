@@ -1,10 +1,22 @@
 export function successfulRuns(report, name, version) {
+  const expected = `Expected successful ${name} ${version} SARIF results.`;
   const runs = report.runs.filter(run => run.tool?.driver?.name === name);
-  if (!runs.length || runs.some(run =>
-    run.tool.driver.version !== version || !Array.isArray(run.results) ||
-    !run.invocations?.length || run.invocations.some(invocation => invocation.executionSuccessful !== true)
-  )) {
-    throw new Error(`Expected successful ${name} ${version} SARIF results.`);
+  if (!runs.length) {
+    const tools = report.runs.map(run => run.tool?.driver?.name ?? "<unnamed>");
+    throw new Error(`${expected} No matching run. Reported tools: ${JSON.stringify([...new Set(tools)])}.`);
+  }
+  for (const [index, run] of runs.entries()) {
+    const problems = [];
+    if (run.tool.driver.version !== version) {
+      problems.push(`reported version ${JSON.stringify(run.tool.driver.version) ?? "<missing>"}`);
+    }
+    if (!Array.isArray(run.results)) problems.push("missing or invalid results array");
+    if (!Array.isArray(run.invocations) || !run.invocations.length) {
+      problems.push("missing or invalid invocation records");
+    } else if (run.invocations.some(invocation => invocation?.executionSuccessful !== true)) {
+      problems.push("at least one invocation did not report executionSuccessful=true");
+    }
+    if (problems.length) throw new Error(`${expected} Matching run ${index + 1}: ${problems.join(", ")}.`);
   }
   return runs;
 }

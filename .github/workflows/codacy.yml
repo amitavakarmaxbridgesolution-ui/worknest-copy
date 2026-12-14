@@ -39,21 +39,22 @@ jobs:
       - name: Checkout code
         uses: actions/checkout@v4
 
-      # Execute Codacy Analysis CLI and generate a SARIF output with the security issues identified during the analysis
       - name: Run Codacy Analysis CLI
-        uses: codacy/codacy-analysis-cli-action@d840f886c4bd4edc059706d09c6a1586111c540b
-        with:
-          # Check https://github.com/codacy/codacy-analysis-cli#project-token to get your project token from your Codacy repository
-          # You can also omit the token and run the tools that support default configurations
-          project-token: ${{ secrets.CODACY_PROJECT_TOKEN }}
-          verbose: true
-          output: results.sarif
-          format: sarif
-          # Adjust severity of non-security issues
-          gh-code-scanning-compat: true
-          # Force 0 exit code to allow SARIF file generation
-          # This will handover control about PR rejection to the GitHub side
-          max-allowed-issues: 2147483647
+        env:
+          CODACY_PROJECT_TOKEN: ${{ secrets.CODACY_PROJECT_TOKEN }}
+        run: |
+          # The bundled Docker client defaults to API 1.39, which the hosted runner rejects.
+          # Set the API version inside the Codacy container for its child Docker commands.
+          docker run --rm \
+            --env DOCKER_API_VERSION=1.44 \
+            --env CODACY_PROJECT_TOKEN \
+            --env CODACY_CODE="$GITHUB_WORKSPACE" \
+            --volume /var/run/docker.sock:/var/run/docker.sock \
+            --volume /tmp:/tmp \
+            --volume "$GITHUB_WORKSPACE:$GITHUB_WORKSPACE" \
+            codacy/codacy-analysis-cli:4.0.0@sha256:4e563da124426918287e6ca75e80396264f4304b4a971c601099029bf89f9bcb -- \
+            analyze --directory "$GITHUB_WORKSPACE" --output "$GITHUB_WORKSPACE/results.sarif" \
+            --format sarif --gh-code-scanning-compat --max-allowed-issues 2147483647 --fail-if-incomplete
 
       - name: Set up Node for modern JavaScript linting
         uses: actions/setup-node@v4
@@ -75,6 +76,6 @@ jobs:
 
       # Upload the SARIF file generated in the previous step
       - name: Upload SARIF results file
-        uses: github/codeql-action/upload-sarif@v3
+        uses: github/codeql-action/upload-sarif@v4
         with:
           sarif_file: results.sarif
