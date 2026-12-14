@@ -1,7 +1,7 @@
 import React from "react";
 import { Link } from "react-router-dom";
 import PageHeader from "@/components/PageHeader";
-import { FileText, UserSquare, Wand2, FileCheck, ScrollText, Mail } from "lucide-react";
+import { FileText, UserSquare, Wand2, FileCheck, ScrollText } from "lucide-react";
 
 const cards = [
   { to: "/policies", title: "Policies & SOPs", desc: "Company policies, SOPs and templates", icon: FileText },

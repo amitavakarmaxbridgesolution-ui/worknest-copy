@@ -21,6 +21,7 @@ on:
     branches: [ "main" ]
   schedule:
     - cron: '44 15 * * 1'
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -53,6 +54,24 @@ jobs:
           # Force 0 exit code to allow SARIF file generation
           # This will handover control about PR rejection to the GitHub side
           max-allowed-issues: 2147483647
+
+      - name: Set up Node for modern JavaScript linting
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+
+      - name: Install project dependencies
+        run: npm ci
+
+      - name: Test compatibility filtering with valid and invalid diagnostics
+        run: node --test .github/scripts/verify-compat-controls.mjs
+
+      - name: Validate modern JavaScript and remove superseded JSHint diagnostics
+        run: node .github/scripts/verify-jshint-compat.mjs results.sarif
+
+      - name: Verify Tailwind directives and scope legacy CSSLint diagnostics
+        run: node .github/scripts/verify-tailwind-compat.mjs results.sarif
 
       # Upload the SARIF file generated in the previous step
       - name: Upload SARIF results file

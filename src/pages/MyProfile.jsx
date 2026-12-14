@@ -3,7 +3,7 @@ import { base44 } from "@/api/base44Client";
 import { useAuth } from "@/lib/AuthContext";
 import PageHeader from "@/components/PageHeader";
 import { Card } from "@/components/ui/card";
-import { User, Mail, Phone, Briefcase, Calendar, MapPin } from "lucide-react";
+import { Mail, Phone, Briefcase, Calendar, MapPin } from "lucide-react";
 import StatusBadge from "@/components/StatusBadge";
 import EmptyState from "@/components/EmptyState";
 

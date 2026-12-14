@@ -4,7 +4,31 @@ import pluginReact from "eslint-plugin-react";
 import pluginReactHooks from "eslint-plugin-react-hooks";
 import pluginUnusedImports from "eslint-plugin-unused-imports";
 
+export const modernJavaScriptFiles = [
+  "src/api/**/*.js",
+  "src/lib/**/*.js",
+  "src/test/**/*.js",
+  "src/components/ui/image-helpers.js",
+];
+
 export default [
+  {
+    ...pluginJs.configs.recommended,
+    files: modernJavaScriptFiles,
+    languageOptions: {
+      ecmaVersion: "latest",
+      sourceType: "module",
+      globals: globals.browser,
+    },
+    rules: {
+      ...pluginJs.configs.recommended.rules,
+      "no-unused-expressions": "error",
+    },
+  },
+  {
+    files: ["src/lib/**/*.test.js"],
+    languageOptions: { globals: globals.node },
+  },
   {
     files: [
       "src/components/**/*.{js,mjs,cjs,jsx}",

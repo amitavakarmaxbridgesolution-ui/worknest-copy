@@ -1,8 +1,8 @@
-@tailwind base;
-@tailwind components;
-@tailwind utilities;
+@tailwind base; /* stylelint-disable-line at-rule-no-unknown */
+@tailwind components; /* stylelint-disable-line at-rule-no-unknown */
+@tailwind utilities; /* stylelint-disable-line at-rule-no-unknown */
 
-@layer base {
+@layer base { /* stylelint-disable-line at-rule-no-unknown */
   :root {
     --background: 0 0% 100%;
     --foreground: 0 0% 3.9%;
@@ -32,7 +32,7 @@
     --font-heading: ui-sans-serif, system-ui, sans-serif;
     --font-body: ui-sans-serif, system-ui, sans-serif;
     --font-display: ui-sans-serif, system-ui, sans-serif;
-    --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+    --font-mono: ui-monospace, "SFMono-Regular", "Menlo", "Monaco", "Consolas", "Liberation Mono", "Courier New", monospace;
     --sidebar-background: 0 0% 98%;
     --sidebar-foreground: 240 5.3% 26.1%;
     --sidebar-primary: 240 5.9% 10%;
@@ -79,9 +79,7 @@
   }
 }
 
-
-
-@layer base {
+@layer base { /* stylelint-disable-line at-rule-no-unknown */
   * {
     @apply border-border outline-ring/50;
   }

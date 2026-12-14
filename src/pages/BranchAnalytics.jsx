@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from "react";
-import { loadDataset, groupCount, sumBy, lookup } from "@/lib/hrAnalytics";
+import { loadDataset } from "@/lib/hrAnalytics";
 import PageHeader from "@/components/PageHeader";
 
 export default function BranchAnalytics() {

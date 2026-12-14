@@ -4,7 +4,7 @@ import PageHeader from "@/components/PageHeader";
 import KPICard from "@/components/KPICard";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, PieChart, Pie, Cell, CartesianGrid, LineChart, Line } from "recharts";
-import { Users, UserMinus, UserPlus, Wallet, Plane, CalendarCheck, Star, GraduationCap, Briefcase } from "lucide-react";
+import { Users, UserMinus, UserPlus, Wallet, Plane, CalendarCheck, Star, Briefcase } from "lucide-react";
 
 const colors = ["#6366f1", "#22c55e", "#f59e0b", "#ef4444", "#06b6d4"];
 function Chart({ data, type = "bar", dk = "value" }) {

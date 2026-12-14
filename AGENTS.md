@@ -8,8 +8,8 @@ Start with `README.md` for local setup, environment variables, and publish workf
 
 ## Base44 References
 
-- CLI overview: https://docs.base44.com/developers/references/cli/get-started/overview.md
-- Agent skills: https://docs.base44.com/developers/backend/overview/skills.md
+- [CLI overview](https://docs.base44.com/developers/references/cli/get-started/overview.md)
+- [Agent skills](https://docs.base44.com/developers/backend/overview/skills.md)
 
 If your agent supports Agent Skills, install or update Base44 skills before Base44-specific work:
 
