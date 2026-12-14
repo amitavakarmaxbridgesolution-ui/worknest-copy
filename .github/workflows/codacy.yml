@@ -57,6 +57,8 @@ jobs:
             codacy/codacy-analysis-cli:4.0.0@sha256:4e563da124426918287e6ca75e80396264f4304b4a971c601099029bf89f9bcb -- \
             analyze --directory "$GITHUB_WORKSPACE" --output "$GITHUB_WORKSPACE/results.sarif" \
             --format sarif --gh-code-scanning-compat --max-allowed-issues 2147483647 --verbose
+          # The scanner runs as root. The runner's Node steps need to update the report.
+          sudo chown "$(id -u):$(id -g)" "$GITHUB_WORKSPACE/results.sarif"
 
       - name: Set up Node for modern JavaScript linting
         uses: actions/setup-node@v4
