@@ -45,10 +45,9 @@ const submitRequest = (values) => invokeFunction("submitLeaveRequest", values);
 
 // The default Docker proxy can read entities but Base44 rejects function
 // invocations on its platform domain. Never fall back on an authorization error.
-const localReadOnly = ["localhost", "127.0.0.1", "[::1]"].includes(window.location.hostname)
-  && import.meta.env.VITE_BASE44_APP_BASE_URL === "https://app.base44.com";
+const workflowReadOnly = /^https:\/\/app\.base44\.com\/?$/i.test(import.meta.env.VITE_BASE44_APP_BASE_URL || "");
 
-async function readLocalPage(user, { tab, search, status, pending, page, size }) {
+async function readEntityPage(user, { tab, search, status, pending, page, size }) {
   if (!user?.email) throw new Error("Sign in to view leave requests.");
   const team = tab === "team";
   const requests = base44.entities.LeaveRequest;
@@ -81,7 +80,7 @@ async function readLocalPage(user, { tab, search, status, pending, page, size })
 async function hasAssignments(user) {
   const fields = ["employee_email", "approver_emails"];
   for (let skip = 0; ; skip += 500) {
-    const rows = localReadOnly
+    const rows = workflowReadOnly
       ? await base44.entities.LeaveRequest.list("-updated_date", 500, skip, fields)
       : await base44.entities.LeaveRequest.filter({ approver_emails: user.email }, "-updated_date", 500, skip, fields);
     if (rows.some(row => canViewTeamRequest(row, user))) return true;
@@ -91,16 +90,16 @@ async function hasAssignments(user) {
 
 export default function LeaveRequests() {
   const { user } = useAuth();
-  return <UserLeaveRequests key={user?.email} user={user} />;
+  return <UserLeaveRequests key={JSON.stringify([user?.email, user?.role])} user={user} />;
 }
 
 function UserLeaveRequests({ user }) {
-  const localPage = useCallback(options => readLocalPage(user, options), [user]);
+  const entityPage = useCallback(options => readEntityPage(user, options), [user]);
   // The open request lives in the address, so notifications can link to it.
   const [params, setParams] = useSearchParams();
   const requestId = params.get("request");
   const [refreshKey, setRefreshKey] = useState(0);
-  const [tab, setTab] = useState("mine");
+  const [tab, setTab] = useState(user?.role === "admin" ? "team" : "mine");
   const [assigned, setAssigned] = useState(false);
   const canViewTeam = user?.role === "admin" || assigned;
 
@@ -125,27 +124,27 @@ function UserLeaveRequests({ user }) {
     { value: "team", label: "Team Requests" },
   ];
   const quickFilter = {
-    tab: "team", label: localReadOnly ? "Assigned to me" : "Pending My Approval",
+    tab: "team", label: workflowReadOnly ? "Assigned to me" : "Pending My Approval",
   };
 
   return (
     <>
-      {localReadOnly && (
+      {workflowReadOnly && (
         <p role="status" className="mb-4 rounded-md border bg-muted px-4 py-3 text-sm">
-          Local read-only view. Submissions and approvals require a connection to the Base44 app subdomain.
+          Leave requests are read-only until the approval service is connected.
         </p>
       )}
       <CrudPage entityName="LeaveRequest" title="Leave Request" description="Leave applications and approvals"
-        readOnly={localReadOnly}
+        readOnly={workflowReadOnly}
         columns={columns} formFields={user?.role === "admin" ? adminFields : requestFields} editFields={editFields}
         canModify={user?.role === "admin"} searchKeys={["employee_name", "employee_email", "reason"]}
         onCreate={submitRequest} onView={(row) => setParams({ request: row.id })} refreshKey={refreshKey} filters={filters}
         tabs={canViewTeam ? tabs : undefined} tab={canViewTeam ? tab : "mine"} onTabChange={setTab}
-        quickFilter={canViewTeam ? quickFilter : undefined} loadPage={localReadOnly ? localPage : loadPage}
+        quickFilter={canViewTeam ? quickFilter : undefined} loadPage={workflowReadOnly ? entityPage : loadPage}
         defaultValues={{ employee_email: user?.email, status: "pending" }}
       />
       {requestId && (
-        <LeaveDetailsDrawer requestId={requestId} readOnly={localReadOnly} onLoaded={showTabOf} onChanged={() => setRefreshKey((k) => k + 1)}
+        <LeaveDetailsDrawer requestId={requestId} readOnly={workflowReadOnly} onLoaded={showTabOf} onChanged={() => setRefreshKey((k) => k + 1)}
           onClose={() => setParams({}, { replace: true })} />
       )}
     </>
