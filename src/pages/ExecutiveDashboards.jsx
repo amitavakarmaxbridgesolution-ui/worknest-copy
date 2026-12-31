@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from "react";
 import { loadDataset, groupCount, sumBy, lookup } from "@/lib/hrAnalytics";
+import { isApprovedLeave } from "@/lib/leaveStatus";
 import PageHeader from "@/components/PageHeader";
 import KPICard from "@/components/KPICard";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -61,7 +62,7 @@ export default function ExecutiveDashboards() {
           <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
             <KPICard label="Headcount" value={active.length} icon={Users} />
             <KPICard label="New Joiners" value={active.filter((e) => (e.date_of_joining || "").slice(0, 4) === String(new Date().getFullYear())).length} icon={UserPlus} />
-            <KPICard label="On Leave" value={d.leaveRequests.filter((l) => l.status === "approved").length} icon={Plane} />
+            <KPICard label="On Leave" value={d.leaveRequests.filter(isApprovedLeave).length} icon={Plane} />
             <KPICard label="Reviews Open" value={d.reviews.filter((r) => r.status !== "finalized").length} icon={Star} />
             <KPICard label="Open Tickets" value={d.tickets.filter((t) => !["resolved", "closed"].includes(t.status)).length} icon={Briefcase} />
             <KPICard label="Kudos Sent" value={d.kudos.length} icon={Star} />

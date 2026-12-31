@@ -13,15 +13,27 @@
     },
     "balance": {
       "type": "number",
-      "default": 0
+      "default": 0,
+      "description": "Total leave entitlement; available leave is balance - used"
     },
     "used": {
       "type": "number",
-      "default": 0
+      "default": 0,
+      "description": "Consumed leave"
     },
     "carried": {
       "type": "number",
       "default": 0
+    },
+    "deduction_log": {
+      "type": "array",
+      "description": "Requests already deducted from or restored to this balance, so neither happens twice",
+      "items": {
+        "type": "string"
+      },
+      "rls": {
+        "write": false
+      }
     }
   },
   "required": [

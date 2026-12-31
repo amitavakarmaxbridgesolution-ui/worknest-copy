@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from "react";
 import { base44 } from "@/api/base44Client";
+import { isApprovedLeave } from "@/lib/leaveStatus";
 import PageHeader from "@/components/PageHeader";
 import KPICard from "@/components/KPICard";
 import { Users, UserPlus, UserMinus, CalendarCheck, Plane, Wallet, Briefcase } from "lucide-react";
@@ -22,7 +23,7 @@ export default function Reports() {
         const thisYear = now.getFullYear();
         const joiners = emps.filter((e) => (e.date_of_joining || "").slice(0, 4) === String(thisYear)).length;
         const exits = emps.filter((e) => e.employment_status === "Resigned" || e.employment_status === "Terminated").length;
-        const onLeave = leaves.filter((l) => l.status === "approved").length;
+        const onLeave = leaves.filter(isApprovedLeave).length;
         const payroll = runs.reduce((s, r) => s + (Number(r.net_pay) || 0), 0);
         const dMap = {};
         emps.forEach((e) => {

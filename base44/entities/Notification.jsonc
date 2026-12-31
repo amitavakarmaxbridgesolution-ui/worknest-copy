@@ -20,6 +20,18 @@
     },
     "link": {
       "type": "string"
+    },
+    "leave_request_id": {
+      "type": "string",
+      "description": "Leave request the notification is about"
+    },
+    "stage": {
+      "type": "string",
+      "description": "Approval step the recipient is asked to act on; empty when only informing"
+    },
+    "resolved": {
+      "type": "boolean",
+      "description": "False while the recipient still has to act, true once they no longer need to"
     }
   },
   "required": [

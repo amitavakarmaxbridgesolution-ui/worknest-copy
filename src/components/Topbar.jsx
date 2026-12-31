@@ -1,12 +1,13 @@
 import React, { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useAuth } from "@/lib/AuthContext";
-import { Menu, Search, Bell, ChevronDown, LogOut } from "lucide-react";
+import { Menu, Search, ChevronDown, LogOut } from "lucide-react";
 import {
   DropdownMenu, DropdownMenuContent, DropdownMenuItem,
   DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
+import NotificationBell from "@/components/NotificationBell";
 import QuickCreate from "@/components/QuickCreate";
 
 export default function Topbar({ onMenuClick }) {
@@ -33,10 +34,7 @@ export default function Topbar({ onMenuClick }) {
       </div>
       <div className="ml-auto flex items-center gap-2">
         <QuickCreate />
-        <button className="p-2 rounded-md hover:bg-muted relative">
-          <Bell className="h-5 w-5 text-muted-foreground" />
-          <span className="absolute top-1.5 right-1.5 h-2 w-2 rounded-full bg-rose-500" />
-        </button>
+        <NotificationBell />
         <DropdownMenu>
           <DropdownMenuTrigger className="flex items-center gap-2 p-1 pr-2 rounded-md hover:bg-muted outline-none">
             <Avatar>

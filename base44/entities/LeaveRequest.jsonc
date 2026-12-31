@@ -3,30 +3,51 @@
   "type": "object",
   "properties": {
     "employee_email": {
-      "type": "string"
+      "type": "string",
+      "rls": {
+        "write": false
+      }
     },
     "employee_id": {
-      "type": "string"
+      "type": "string",
+      "rls": {
+        "write": false
+      }
     },
     "leave_type_id": {
-      "type": "string"
+      "type": "string",
+      "rls": {
+        "write": false
+      }
     },
     "from_date": {
       "type": "string",
-      "format": "date"
+      "format": "date",
+      "rls": {
+        "write": false
+      }
     },
     "to_date": {
       "type": "string",
-      "format": "date"
+      "format": "date",
+      "rls": {
+        "write": false
+      }
     },
     "days": {
-      "type": "number"
+      "type": "number",
+      "rls": {
+        "write": false
+      }
     },
     "reason": {
       "type": "string"
     },
     "approver_id": {
-      "type": "string"
+      "type": "string",
+      "rls": {
+        "write": false
+      }
     },
     "status": {
       "type": "string",
@@ -34,9 +55,250 @@
         "pending",
         "approved",
         "rejected",
-        "cancelled"
+        "cancelled",
+        "cancellation_pending"
       ],
-      "default": "pending"
+      "default": "pending",
+      "rls": {
+        "write": false
+      }
+    },
+    "submitted_by": {
+      "type": "string",
+      "description": "Email of the user who submitted the request",
+      "rls": {
+        "write": false
+      }
+    },
+    "workflow_version": {
+      "type": "number",
+      "description": "Incremented on every workflow change; empty on requests that predate the approval workflow",
+      "rls": {
+        "write": false
+      }
+    },
+    "workflow_state": {
+      "type": "string",
+      "description": "finalizing: approved by HR, deduction being completed; restoring: cancellation approved, restoration being completed",
+      "enum": [
+        "in_progress",
+        "finalizing",
+        "completed",
+        "restoring"
+      ],
+      "rls": {
+        "write": false
+      }
+    },
+    "current_level": {
+      "type": "string",
+      "description": "Level awaiting a decision, or where the request was completed",
+      "enum": [
+        "team_lead",
+        "manager",
+        "hr"
+      ],
+      "rls": {
+        "write": false
+      }
+    },
+    "approvals": {
+      "type": "array",
+      "description": "One record per approver",
+      "items": {
+        "type": "object",
+        "properties": {
+          "level": {
+            "type": "string",
+            "enum": [
+              "team_lead",
+              "manager",
+              "hr"
+            ]
+          },
+          "approver_id": {
+            "type": "string"
+          },
+          "approver_name": {
+            "type": "string"
+          },
+          "approver_email": {
+            "type": "string"
+          },
+          "acting_as": {
+            "type": "string",
+            "enum": [
+              "approver",
+              "hr_override",
+              "admin_fallback"
+            ]
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "waiting",
+              "pending",
+              "approved",
+              "rejected",
+              "not_required",
+              "skipped",
+              "overridden",
+              "cancelled"
+            ]
+          },
+          "remarks": {
+            "type": "string"
+          },
+          "assigned_at": {
+            "type": "string"
+          },
+          "decided_at": {
+            "type": "string"
+          }
+        }
+      },
+      "rls": {
+        "write": false
+      }
+    },
+    "approver_emails": {
+      "type": "array",
+      "description": "Emails of assigned approvers; grants them read access",
+      "items": {
+        "type": "string"
+      },
+      "rls": {
+        "write": false
+      }
+    },
+    "balance_id": {
+      "type": "string",
+      "description": "LeaveBalance record the leave is deducted from",
+      "rls": {
+        "write": false
+      }
+    },
+    "days_deducted": {
+      "type": "number",
+      "description": "Days actually deducted on final approval",
+      "rls": {
+        "write": false
+      }
+    },
+    "completed_at": {
+      "type": "string",
+      "description": "When the request was approved, rejected or cancelled",
+      "rls": {
+        "write": false
+      }
+    },
+    "cancelled_by": {
+      "type": "string",
+      "description": "Email of the user who cancelled the request",
+      "rls": {
+        "write": false
+      }
+    },
+    "cancellation_reason": {
+      "type": "string",
+      "rls": {
+        "write": false
+      }
+    },
+    "cancellations": {
+      "type": "array",
+      "description": "Every cancellation request or HR cancellation of approved leave",
+      "items": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": "string",
+            "enum": [
+              "employee_request",
+              "hr_direct"
+            ]
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "pending",
+              "approved",
+              "rejected"
+            ]
+          },
+          "reason": {
+            "type": "string"
+          },
+          "requested_by": {
+            "type": "string"
+          },
+          "requested_at": {
+            "type": "string"
+          },
+          "remarks": {
+            "type": "string"
+          },
+          "decided_by": {
+            "type": "string"
+          },
+          "decided_by_id": {
+            "type": "string"
+          },
+          "decided_by_name": {
+            "type": "string"
+          },
+          "acting_as": {
+            "type": "string"
+          },
+          "decided_at": {
+            "type": "string"
+          },
+          "restore_days": {
+            "type": "number"
+          }
+        }
+      },
+      "rls": {
+        "write": false
+      }
+    },
+    "cancelled_at": {
+      "type": "string",
+      "description": "When the request or approved leave was cancelled",
+      "rls": {
+        "write": false
+      }
+    },
+    "days_restored": {
+      "type": "number",
+      "description": "Days returned to the balance when approved leave was cancelled",
+      "rls": {
+        "write": false
+      }
+    },
+    "employee_name": {
+      "type": "string",
+      "description": "Employee name when the leave was requested, for approvers who cannot open employee records",
+      "rls": {
+        "write": false
+      }
+    },
+    "department": {
+      "type": "string",
+      "description": "Department name when the leave was requested",
+      "rls": {
+        "write": false
+      }
+    },
+    "notified": {
+      "type": "array",
+      "description": "Notifications already sent for this request, so none is sent twice",
+      "items": {
+        "type": "string"
+      },
+      "rls": {
+        "write": false
+      }
     }
   },
   "required": [
@@ -52,13 +314,19 @@
           "created_by_id": "{{user.id}}"
         },
         {
+          "data.employee_email": "{{user.email}}"
+        },
+        {
+          "data.approver_emails": "{{user.email}}"
+        },
+        {
           "user_condition": {
             "role": "admin"
           }
         }
       ]
     },
-    "create": {},
+    "create": false,
     "update": {
       "user_condition": {
         "role": "admin"

@@ -7,8 +7,9 @@ import {
   AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent,
   AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Plus, Search, Pencil, Trash2, ChevronLeft, ChevronRight, Download } from "lucide-react";
+import { Eye, Plus, Search, Pencil, Trash2, ChevronLeft, ChevronRight, Download } from "lucide-react";
 import PageHeader from "@/components/PageHeader";
 import DataTable from "@/components/DataTable";
 import CrudForm from "@/components/CrudForm";
@@ -17,13 +18,16 @@ import { useToast } from "@/components/ui/use-toast";
 export default function CrudPage({
   entityName, title, description, columns, formFields, searchKeys,
   defaultValues, readOnly, statusActions, filters, customForm, formMaxWidth,
+  onCreate, onView, refreshKey, editFields, canModify = true,
+  tabs, tab, onTabChange, quickFilter, loadPage = null, beforeSave = (values) => values,
 }) {
   const { toast } = useToast();
   const [items, setItems] = useState([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState("");
-  const [filterValues, setFilterValues] = useState({});
-  const [page, setPage] = useState(1);
+  const [filterValues, setFilterValues] = useState(/** @type {Record<string, string>} */ ({}));
+  const [quickOn, setQuickOn] = useState(false);
+  const [selectedPage, setPage] = useState(1);
   const pageSize = 10;
   const [modalOpen, setModalOpen] = useState(false);
   const [editing, setEditing] = useState(null);
@@ -31,11 +35,23 @@ export default function CrudPage({
   const [deleteTarget, setDeleteTarget] = useState(null);
   const [lookups, setLookups] = useState({});
 
+  const [result, setResult] = useState({ total: 0, count: 0 });
+  const sequence = React.useRef(0);
+  const options = { tab, search, status: filterValues.status, pending: quickOn };
+
   const load = async () => {
+    const current = ++sequence.current;
     setLoading(true);
     try {
-      const data = await base44.entities[entityName].list("-updated_date", 500);
-      setItems(data);
+      if (loadPage) {
+        const response = await loadPage({ ...options, page: selectedPage, size: pageSize });
+        if (current !== sequence.current) return;
+        setResult(response);
+        setItems(response.items);
+        setPage(Math.min(selectedPage, Math.max(1, Math.ceil(response.total / pageSize))));
+      } else {
+        setItems(await base44.entities[entityName].list("-updated_date", 500));
+      }
       const lk = {};
       for (const f of formFields || []) {
         if (f.optionsEntity && !lk[f.optionsEntity]) {
@@ -50,16 +66,35 @@ export default function CrudPage({
       }
       setLookups(lk);
     } catch (e) {
+      if (current !== sequence.current) return;
+      if (loadPage) {
+        setItems([]);
+        setResult({ total: 0, count: 0 });
+      }
       toast({ title: "Failed to load", description: e.message, variant: "destructive" });
     } finally {
-      setLoading(false);
+      if (current === sequence.current) setLoading(false);
     }
   };
 
-  useEffect(() => { load(); }, []);
+  useEffect(() => {
+    if (!loadPage) { load(); return; }
+    setLoading(true);
+    const timer = setTimeout(load, search ? 200 : 0);
+    return () => { clearTimeout(timer); sequence.current++; };
+  }, [refreshKey, loadPage, tab, loadPage && selectedPage, loadPage && search,
+    loadPage && filterValues, loadPage && quickOn]);
+
+  // Both are optional: `tabs` split the list, `quickFilter` narrows one of them.
+  const activeTab = tabs?.find((t) => t.value === tab);
+  const inTab = activeTab && !loadPage ? items.filter(activeTab.match) : items;
+  const showQuick = !!quickFilter && quickFilter.tab === tab;
+  const quickMatches = showQuick && !loadPage ? inTab.filter(quickFilter.match) : [];
+  const visible = !loadPage && showQuick && quickOn ? quickMatches : inTab;
 
   const filtered = useMemo(() => {
-    let result = items;
+    if (loadPage) return visible;
+    let result = visible;
     if (search) {
       const q = search.toLowerCase();
       const keys = searchKeys || columns.map((c) => c.key);
@@ -72,19 +107,23 @@ export default function CrudPage({
       }
     }
     return result;
-  }, [items, search, filterValues, searchKeys, columns, filters]);
+  }, [visible, search, filterValues, searchKeys, columns, filters, loadPage]);
 
-  const paged = filtered.slice((page - 1) * pageSize, page * pageSize);
-  const totalPages = Math.max(1, Math.ceil(filtered.length / pageSize));
+  const total = loadPage ? result.total : filtered.length;
+  const totalPages = Math.max(1, Math.ceil(total / pageSize));
+  const page = Math.min(selectedPage, totalPages); // the list may have become shorter
+  const paged = loadPage ? filtered : filtered.slice((page - 1) * pageSize, page * pageSize);
 
   const handleSubmit = async (values) => {
     setSaving(true);
     try {
       if (editing) {
-        await base44.entities[entityName].update(editing.id, values);
+        await base44.entities[entityName].update(editing.id, beforeSave(values));
         toast({ title: `${title} updated` });
       } else {
-        await base44.entities[entityName].create({ ...defaultValues, ...values });
+        const record = beforeSave({ ...defaultValues, ...values });
+        if (onCreate) await onCreate(record);
+        else await base44.entities[entityName].create(record);
         toast({ title: `${title} created` });
       }
       setModalOpen(false); setEditing(null); load();
@@ -113,12 +152,24 @@ export default function CrudPage({
     }
   };
 
-  const exportCsv = () => {
+  const exportCsv = async () => {
+    const records = loadPage ? [] : filtered;
+    if (loadPage) {
+      try {
+        for (let p = 1; ; p++) {
+          const response = await loadPage({ ...options, page: p, size: 100 });
+          records.push(...response.items);
+          if (!response.items.length || records.length >= response.total) break;
+        }
+      } catch (error) {
+        toast({ title: "Export failed", description: error.message, variant: "destructive" });
+        return;
+      }
+    }
     const headers = columns.map((c) => c.label);
-    const keys = columns.map((c) => c.key);
     const lines = [headers.join(",")];
-    filtered.forEach((r) => {
-      lines.push(keys.map((k) => `"${String(r[k] ?? "").replace(/"/g, '""')}"`).join(","));
+    records.forEach((r) => {
+      lines.push(columns.map(({ key: k, value }) => `"${String((value ? value(r) : r[k]) ?? "").replace(/"/g, '""')}"`).join(","));
     });
     const blob = new Blob([lines.join("\n")], { type: "text/csv" });
     const url = URL.createObjectURL(blob);
@@ -129,6 +180,11 @@ export default function CrudPage({
 
   const rowActions = (row) => (
     <div className="flex justify-end items-center gap-1">
+      {onView && (
+        <button onClick={() => onView(row)} aria-label="View details" className="p-1.5 rounded hover:bg-muted">
+          <Eye className="h-4 w-4 text-muted-foreground" />
+        </button>
+      )}
       {(statusActions || []).filter((a) => !a.match || a.match === row.status).map((a) => (
         <button
           key={a.to}
@@ -142,7 +198,7 @@ export default function CrudPage({
           {a.label}
         </button>
       ))}
-      {!readOnly && (
+      {!readOnly && canModify && (
         <>
           <button onClick={() => { setEditing(row); setModalOpen(true); }} className="p-1.5 rounded hover:bg-muted">
             <Pencil className="h-4 w-4 text-muted-foreground" />
@@ -171,29 +227,42 @@ export default function CrudPage({
           </div>
         }
       />
+      {tabs && (
+        <Tabs value={tab} onValueChange={(v) => { onTabChange(v); setPage(1); }} className="mb-4">
+          <TabsList>
+            {tabs.map((t) => <TabsTrigger key={t.value} value={t.value}>{t.label}</TabsTrigger>)}
+          </TabsList>
+        </Tabs>
+      )}
       <div className="flex flex-wrap items-center gap-2 mb-4">
         <div className="relative flex-1 min-w-[200px] max-w-sm">
           <Search className="h-4 w-4 absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
           <Input value={search} onChange={(e) => { setSearch(e.target.value); setPage(1); }} placeholder="Search..." className="pl-9" />
         </div>
         {filters && filters.map((f) => (
-          <Select key={f.key} value={filterValues[f.key] || ""} onValueChange={(v) => setFilterValues((s) => ({ ...s, [f.key]: v }))}>
+          <Select key={f.key} value={filterValues[f.key] || ""} onValueChange={(v) => { setPage(1); setFilterValues((s) => ({ ...s, [f.key]: v })); }}>
             <SelectTrigger className="w-[160px]"><SelectValue placeholder={f.label} /></SelectTrigger>
             <SelectContent>
               {(f.options || []).map((o) => <SelectItem key={o.value} value={o.value}>{o.label}</SelectItem>)}
             </SelectContent>
           </Select>
         ))}
+        {showQuick && (
+          <Button type="button" variant={quickOn ? "default" : "outline"} aria-pressed={quickOn}
+            onClick={() => { setQuickOn(!quickOn); setPage(1); }}>
+            {quickFilter.label} ({loadPage ? result.count : quickMatches.length})
+          </Button>
+        )}
       </div>
       <DataTable columns={columns} data={paged} loading={loading} lookups={lookups} rowActions={rowActions} />
-      {filtered.length > pageSize && (
+      {total > pageSize && (
         <div className="flex items-center justify-between mt-4">
           <p className="text-sm text-muted-foreground">
-            Showing {(page - 1) * pageSize + 1}–{Math.min(page * pageSize, filtered.length)} of {filtered.length}
+            Showing {(page - 1) * pageSize + 1}–{Math.min(page * pageSize, total)} of {total}
           </p>
           <div className="flex gap-1">
-            <Button variant="outline" size="sm" disabled={page === 1} onClick={() => setPage((p) => p - 1)}><ChevronLeft className="h-4 w-4" /></Button>
-            <Button variant="outline" size="sm" disabled={page === totalPages} onClick={() => setPage((p) => p + 1)}><ChevronRight className="h-4 w-4" /></Button>
+            <Button variant="outline" size="sm" disabled={page === 1} onClick={() => setPage(page - 1)}><ChevronLeft className="h-4 w-4" /></Button>
+            <Button variant="outline" size="sm" disabled={page === totalPages} onClick={() => setPage(page + 1)}><ChevronRight className="h-4 w-4" /></Button>
           </div>
         </div>
       )}
@@ -209,7 +278,7 @@ export default function CrudPage({
               lookups,
             })
           ) : (
-            <CrudForm fields={formFields} initial={editing} onSubmit={handleSubmit} onCancel={() => { setModalOpen(false); setEditing(null); }} saving={saving} />
+            <CrudForm fields={(editing && editFields) || formFields} initial={editing} onSubmit={handleSubmit} onCancel={() => { setModalOpen(false); setEditing(null); }} saving={saving} />
           )}
         </DialogContent>
       </Dialog>

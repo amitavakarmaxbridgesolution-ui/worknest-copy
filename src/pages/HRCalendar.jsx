@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useMemo } from "react";
 import { base44 } from "@/api/base44Client";
+import { isApprovedLeave } from "@/lib/leaveStatus";
 import PageHeader from "@/components/PageHeader";
 import StatusBadge from "@/components/StatusBadge";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -71,7 +72,7 @@ export default function HRCalendar() {
     });
 
     leaves.forEach((lv) => {
-      if (lv.status !== "approved") return;
+      if (!isApprovedLeave(lv)) return;
       if (inMonth(lv.from_date)) out.push({ title: `Leave: ${lv.employee_email}`, date: lv.from_date, type: "leave", employee_email: lv.employee_email, description: lv.reason || "On leave" });
     });
     meetings.forEach((mt) => {
