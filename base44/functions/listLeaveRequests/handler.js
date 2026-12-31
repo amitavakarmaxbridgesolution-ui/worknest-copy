@@ -28,6 +28,8 @@ export async function handleListLeaveRequests(client, body) {
   const admin = user.role === "admin";
   const team = tab === "team";
   const query = !team ? { employee_email: user.email } : admin ? {} : { approver_emails: user.email };
+  const assigned = row => normalize(row.employee_email) !== email
+    && Array.isArray(row.approver_emails) && row.approver_emails.some(e => normalize(e) === email);
   const term = search.toLowerCase();
   const items = [];
   let total = 0;
@@ -41,6 +43,7 @@ export async function handleListLeaveRequests(client, body) {
       : new Set();
     for (const row of rows) {
       if ((normalize(row.employee_email) === email) === team) continue;
+      if (team && !admin && !assigned(row)) continue;
       const waiting = team && pendingFor(row, email, fallback.has(row.id));
       if (waiting) count++;
       if ((team && pending && !waiting) || (status && row.status !== status)) continue;

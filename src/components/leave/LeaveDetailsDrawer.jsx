@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useState } from "react";
 import { base44 } from "@/api/base44Client";
 import { useAuth } from "@/lib/AuthContext";
 import { invokeFunction } from "@/lib/invokeFunction";
-import { actionCall, actionGroups, daysToAsk, fetchNeedsAdmin, outcomeText } from "@/lib/leaveActions";
+import { actionCall, actionGroups, canViewTeamRequest, daysToAsk, fetchNeedsAdmin, isOwn, outcomeText } from "@/lib/leaveActions";
 import { formatDates } from "@/lib/leaveTimeline";
 import ApprovalTimeline from "@/components/leave/ApprovalTimeline";
 import LeaveActionDialog from "@/components/leave/LeaveActionDialog";
@@ -44,7 +44,7 @@ function Summary({ request, leaveType }) {
 }
 
 /** Shows one request, always freshly loaded, with whatever this user may do. */
-export default function LeaveDetailsDrawer({ requestId, onLoaded, onChanged, onClose }) {
+export default function LeaveDetailsDrawer({ requestId, onLoaded, onChanged, onClose, readOnly = false }) {
   const { user } = useAuth();
   const { toast } = useToast();
   const [request, setRequest] = useState(null);
@@ -56,9 +56,13 @@ export default function LeaveDetailsDrawer({ requestId, onLoaded, onChanged, onC
   const load = useCallback(async (isCurrent = () => true) => {
     try {
       const loaded = await base44.entities.LeaveRequest.get(requestId);
+      if (!isOwn(loaded, user) && !canViewTeamRequest(loaded, user)) {
+        if (isCurrent()) { setRequest(null); setFailed(true); }
+        return;
+      }
       const [type, needsAdmin] = await Promise.all([
         base44.entities.LeaveType.get(loaded.leave_type_id).catch(() => null),
-        fetchNeedsAdmin(["pending", "approved", "cancellation_pending"].includes(loaded.status) ? [loaded] : [], user),
+        readOnly ? new Set() : fetchNeedsAdmin(["pending", "approved", "cancellation_pending"].includes(loaded.status) ? [loaded] : [], user),
       ]);
       if (!isCurrent()) return;
       setForHr(needsAdmin.has(loaded.id));
@@ -68,7 +72,7 @@ export default function LeaveDetailsDrawer({ requestId, onLoaded, onChanged, onC
     } catch {
       if (isCurrent()) setFailed(true);
     }
-  }, [requestId, user, onLoaded]);
+  }, [requestId, user, onLoaded, readOnly]);
 
   useEffect(() => {
     let current = true;
@@ -88,7 +92,7 @@ export default function LeaveDetailsDrawer({ requestId, onLoaded, onChanged, onC
     await load();
   };
 
-  const groups = request ? actionGroups(request, user, forHr) : [];
+  const groups = request && !readOnly ? actionGroups(request, user, forHr) : [];
   return (
     <Sheet open onOpenChange={(open) => !open && onClose()}>
       <SheetContent className="flex w-full flex-col gap-0 p-0 sm:max-w-md">

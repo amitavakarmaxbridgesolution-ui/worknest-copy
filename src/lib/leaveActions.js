@@ -11,7 +11,9 @@ export const sameEmail = (a, b) => !!a && a.toLowerCase() === b?.toLowerCase();
 export const isOwn = (row, user) => sameEmail(row.employee_email, user?.email);
 const isAdmin = (user) => user?.role === "admin";
 const myRows = (row, user) => (row.approvals || []).filter((a) => sameEmail(a.approver_email, user?.email));
-const isListed = (row, user) => (row.approver_emails || []).some((email) => sameEmail(email, user?.email));
+const isListed = (row, user) => Array.isArray(row.approver_emails)
+  && row.approver_emails.some((email) => sameEmail(email, user?.email));
+export const canViewTeamRequest = (row, user) => !isOwn(row, user) && (isAdmin(user) || isListed(row, user));
 const isHr = (row, user) => myRows(row, user).some((a) => a.level === "hr" && a.status !== "skipped");
 
 // `forHr` is true when this user is an admin and no HR Manager can decide the

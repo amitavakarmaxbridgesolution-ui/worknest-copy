@@ -311,9 +311,6 @@
     "read": {
       "$or": [
         {
-          "created_by_id": "{{user.id}}"
-        },
-        {
           "data.employee_email": "{{user.email}}"
         },
         {
