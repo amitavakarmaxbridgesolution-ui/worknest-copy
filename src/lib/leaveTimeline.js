@@ -110,7 +110,7 @@ export function buildTimeline(request) {
     events.push({
       key: "legacy", title: "No approval records", status: "waiting",
       note: request.status === "pending"
-        ? "Created before the approval workflow. It joins the workflow when an approver acts on it."
+          ? "This request is pending and has not yet been sent to approvers."
         : "This request was completed before the approval workflow.",
     });
   } else if (request.status === "pending" && !rowsAt(request, "hr").some((r) => r.status !== "skipped")) {

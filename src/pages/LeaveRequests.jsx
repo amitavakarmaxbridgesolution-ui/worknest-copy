@@ -39,13 +39,31 @@ const editFields = [reasonField];
 const STATUSES = ["pending", "approved", "rejected", "cancellation_pending", "cancelled"];
 const filters = [{ key: "status", label: "All Status", options: STATUSES.map((v) => ({ value: v, label: statusLabel(v) })) }];
 
-// Leave changes go through server functions, which enforce the approval chain.
+// Connected apps use the workflow for submission and all decisions.
 const loadPage = (options) => invokeFunction("listLeaveRequests", options);
-const submitRequest = (values) => invokeFunction("submitLeaveRequest", values);
 
-// The default Docker proxy can read entities but Base44 rejects function
-// invocations on its platform domain. Never fall back on an authorization error.
-const workflowReadOnly = /^https:\/\/app\.base44\.com\/?$/i.test(import.meta.env.VITE_BASE44_APP_BASE_URL || "");
+// The platform proxy supports the original entity form but cannot invoke
+// functions. Never retry a denied workflow action as an entity write.
+const entityOnly = /^https:\/\/app\.base44\.com\/?$/i.test(import.meta.env.VITE_BASE44_APP_BASE_URL || "");
+
+async function submitRequest(user, values) {
+  if (!entityOnly) return invokeFunction("submitLeaveRequest", values);
+  if (!user?.email) throw new Error("Sign in to request leave.");
+  const { leave_type_id, from_date, to_date, reason } = values;
+  if (!leave_type_id) throw new Error("Select a leave type.");
+  const span = (Date.parse(to_date) - Date.parse(from_date)) / 86400000 + 1;
+  if (!Number.isFinite(span) || span < 1) throw new Error("Enter a valid date range.");
+  const days = values.days == null || values.days === "" ? span : Number(values.days);
+  if (!Number.isFinite(days) || days <= 0 || days > span) {
+    throw new Error(`Days must be greater than zero and cannot exceed ${span}.`);
+  }
+  // Only save a pending request. Do not write approvals, balances or decisions.
+  const email = user.role === "admin" ? values.employee_email?.trim() : user.email;
+  if (!email) throw new Error("Enter the employee email.");
+  return base44.entities.LeaveRequest.create({
+    employee_email: email, leave_type_id, from_date, to_date, days, reason: reason ?? "", status: "pending",
+  });
+}
 
 async function readEntityPage(user, { tab, search, status, pending, page, size }) {
   if (!user?.email) throw new Error("Sign in to view leave requests.");
@@ -80,7 +98,7 @@ async function readEntityPage(user, { tab, search, status, pending, page, size }
 async function hasAssignments(user) {
   const fields = ["employee_email", "approver_emails"];
   for (let skip = 0; ; skip += 500) {
-    const rows = workflowReadOnly
+    const rows = entityOnly
       ? await base44.entities.LeaveRequest.list("-updated_date", 500, skip, fields)
       : await base44.entities.LeaveRequest.filter({ approver_emails: user.email }, "-updated_date", 500, skip, fields);
     if (rows.some(row => canViewTeamRequest(row, user))) return true;
@@ -124,27 +142,26 @@ function UserLeaveRequests({ user }) {
     { value: "team", label: "Team Requests" },
   ];
   const quickFilter = {
-    tab: "team", label: workflowReadOnly ? "Assigned to me" : "Pending My Approval",
+    tab: "team", label: entityOnly ? "Assigned to me" : "Pending My Approval",
   };
 
   return (
     <>
-      {workflowReadOnly && (
+      {entityOnly && (
         <p role="status" className="mb-4 rounded-md border bg-muted px-4 py-3 text-sm">
-          Leave requests are read-only until the approval service is connected.
+          New requests are saved as Pending. Approvers won’t be notified until the approval service is connected and the request is routed.
         </p>
       )}
       <CrudPage entityName="LeaveRequest" title="Leave Request" description="Leave applications and approvals"
-        readOnly={workflowReadOnly}
         columns={columns} formFields={user?.role === "admin" ? adminFields : requestFields} editFields={editFields}
-        canModify={user?.role === "admin"} searchKeys={["employee_name", "employee_email", "reason"]}
-        onCreate={submitRequest} onView={(row) => setParams({ request: row.id })} refreshKey={refreshKey} filters={filters}
+        canModify={!entityOnly && user?.role === "admin"} searchKeys={["employee_name", "employee_email", "reason"]}
+        onCreate={(values) => submitRequest(user, values)} onView={(row) => setParams({ request: row.id })} refreshKey={refreshKey} filters={filters}
         tabs={canViewTeam ? tabs : undefined} tab={canViewTeam ? tab : "mine"} onTabChange={setTab}
-        quickFilter={canViewTeam ? quickFilter : undefined} loadPage={workflowReadOnly ? entityPage : loadPage}
+        quickFilter={canViewTeam ? quickFilter : undefined} loadPage={entityOnly ? entityPage : loadPage}
         defaultValues={{ employee_email: user?.email, status: "pending" }}
       />
       {requestId && (
-        <LeaveDetailsDrawer requestId={requestId} readOnly={workflowReadOnly} onLoaded={showTabOf} onChanged={() => setRefreshKey((k) => k + 1)}
+        <LeaveDetailsDrawer requestId={requestId} readOnly={entityOnly} onLoaded={showTabOf} onChanged={() => setRefreshKey((k) => k + 1)}
           onClose={() => setParams({}, { replace: true })} />
       )}
     </>
